@@ -407,7 +407,8 @@ func (a *App) layoutChromeButtons(width, height int, snap session.Snapshot) []ch
 		}})
 		defs = append(defs, chromeButton{id: "send_ctrl_alt_delete", hint: "Send Ctrl+Alt+Del to remote computer", icon: iconKeyboard, enabled: true, onClick: func() {
 			if err := a.ctrl.ExecuteRemoteHotkey(hotkeys.ActionRemoteCtrlAltDelete); err != nil {
-				logging.Subsystem("app").Error().Err(err).Msg("failed to send Ctrl+Alt+Del to remote computer")
+				log := logging.Subsystem("app")
+				log.Error().Err(err).Msg("failed to send Ctrl+Alt+Del to remote computer")
 			}
 		}})
 		defs = append(defs, chromeButton{id: "media", hint: "Virtual media", icon: iconMedia, enabled: true, active: a.mediaOpen, onClick: func() {
