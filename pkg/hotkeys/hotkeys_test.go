@@ -82,3 +82,19 @@ func TestMacroStepsForNextTaskSwitcher(t *testing.T) {
 		t.Fatalf("final step = %+v, want release all", steps[3])
 	}
 }
+
+func TestMacroStepsForRemoteCtrlAltDelete(t *testing.T) {
+	steps, err := MacroSteps(ActionRemoteCtrlAltDelete)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(steps) != 2 {
+		t.Fatalf("step count = %d, want 2", len(steps))
+	}
+	if steps[0].Modifier != 0x05 || steps[0].Keys[0] != 76 {
+		t.Fatalf("press step = %+v, want Ctrl+Alt+Delete", steps[0])
+	}
+	if steps[1].Modifier != 0 || steps[1].Keys[0] != 0 {
+		t.Fatalf("release step = %+v, want all keys released", steps[1])
+	}
+}

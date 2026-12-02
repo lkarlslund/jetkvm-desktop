@@ -35,6 +35,7 @@ const (
 	iconSettings                   // settings
 	iconFullscreen                 // fullscreen
 	iconClose                      // close
+	iconKeyboard                   // keyboard
 )
 
 type chromeButton struct {
@@ -181,6 +182,8 @@ func uiIcon(kind iconKind) ui.IconKind {
 		return ui.IconMouse
 	case iconPaste:
 		return ui.IconPaste
+	case iconKeyboard:
+		return ui.IconKeyboard
 	case iconMedia:
 		return ui.IconMedia
 	case iconStats:
@@ -379,7 +382,7 @@ func (a *App) revealUIFor(d time.Duration) {
 }
 
 func (a *App) layoutChromeButtons(width, height int, snap session.Snapshot) []chromeButton {
-	defs := make([]chromeButton, 0, 5)
+	defs := make([]chromeButton, 0, 6)
 	if snap.Phase != session.PhaseConnected {
 		defs = append(defs, chromeButton{id: "reconnect", hint: reconnectLabel(snap.Phase), icon: iconReconnect, enabled: true, onClick: func() {
 			if a.ctrl == nil {
@@ -400,6 +403,11 @@ func (a *App) layoutChromeButtons(width, height int, snap session.Snapshot) []ch
 				a.mediaOpen = false
 				a.serialConsoleOpen = false
 				a.applyCursorMode()
+			}
+		}})
+		defs = append(defs, chromeButton{id: "send_ctrl_alt_delete", hint: "Send Ctrl+Alt+Del to remote computer", icon: iconKeyboard, enabled: true, onClick: func() {
+			if err := a.ctrl.ExecuteRemoteHotkey(hotkeys.ActionRemoteCtrlAltDelete); err != nil {
+				logging.Subsystem("app").Error().Err(err).Msg("failed to send Ctrl+Alt+Del to remote computer")
 			}
 		}})
 		defs = append(defs, chromeButton{id: "media", hint: "Virtual media", icon: iconMedia, enabled: true, active: a.mediaOpen, onClick: func() {
