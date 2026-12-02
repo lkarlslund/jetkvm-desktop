@@ -687,14 +687,24 @@ func TestLayoutChromeButtonsVertical(t *testing.T) {
 	app.prefs.ChromeLayout = chromeLayoutVertical
 
 	buttons := app.layoutChromeButtons(1280, 720, session.Snapshot{Phase: session.PhaseConnected})
-	if len(buttons) != 5 {
-		t.Fatalf("button count = %d, want 5", len(buttons))
+	if len(buttons) != 6 {
+		t.Fatalf("button count = %d, want 6", len(buttons))
 	}
 	if buttons[0].rect.x != buttons[1].rect.x {
 		t.Fatalf("expected vertical buttons to share x, got %v and %v", buttons[0].rect.x, buttons[1].rect.x)
 	}
 	if buttons[0].rect.y >= buttons[1].rect.y {
 		t.Fatalf("expected later button to be lower, got %v then %v", buttons[0].rect.y, buttons[1].rect.y)
+	}
+	foundCtrlAltDelete := false
+	for _, button := range buttons {
+		if button.id == "send_ctrl_alt_delete" {
+			foundCtrlAltDelete = true
+			break
+		}
+	}
+	if !foundCtrlAltDelete {
+		t.Fatal("expected Ctrl+Alt+Del toolbar button while connected")
 	}
 }
 

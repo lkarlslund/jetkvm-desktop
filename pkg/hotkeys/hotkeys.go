@@ -13,6 +13,7 @@ const (
 	ActionUnknown Action = iota
 	ActionRemoteTaskSwitcherNext
 	ActionRemoteTaskSwitcherPrev
+	ActionRemoteCtrlAltDelete
 )
 
 func (a Action) String() string {
@@ -21,6 +22,8 @@ func (a Action) String() string {
 		return "remote_task_switcher_next"
 	case ActionRemoteTaskSwitcherPrev:
 		return "remote_task_switcher_prev"
+	case ActionRemoteCtrlAltDelete:
+		return "remote_ctrl_alt_delete"
 	default:
 		return "unknown"
 	}
@@ -197,6 +200,11 @@ func MacroSteps(action Action) ([]hidrpc.KeyboardMacroStep, error) {
 			mustStep([]input.Key{input.KeyAltLeft, input.KeyShiftLeft}, 20),
 			mustStep([]input.Key{input.KeyAltLeft, input.KeyShiftLeft, input.KeyTab}, 20),
 			mustStep([]input.Key{input.KeyAltLeft, input.KeyShiftLeft}, 20),
+			{Delay: 0},
+		}, nil
+	case ActionRemoteCtrlAltDelete:
+		return []hidrpc.KeyboardMacroStep{
+			mustStep([]input.Key{input.KeyControlLeft, input.KeyAltLeft, input.KeyDelete}, 50),
 			{Delay: 0},
 		}, nil
 	default:
