@@ -35,6 +35,7 @@ const (
 	iconSettings                   // settings
 	iconFullscreen                 // fullscreen
 	iconClose                      // close
+	iconKeyboard                   // keyboard
 )
 
 type chromeButton struct {
@@ -181,6 +182,8 @@ func uiIcon(kind iconKind) ui.IconKind {
 		return ui.IconMouse
 	case iconPaste:
 		return ui.IconPaste
+	case iconKeyboard:
+		return ui.IconKeyboard
 	case iconMedia:
 		return ui.IconMedia
 	case iconStats:
@@ -358,7 +361,7 @@ func (a *App) uiAlpha() float64 {
 	if a.prefs.PinChrome {
 		return 1
 	}
-	if a.settingsOpen {
+	if a.settingsOpen || a.macroMenuOpen {
 		return 1
 	}
 	remaining := time.Until(a.uiVisibleUntil)
@@ -402,6 +405,7 @@ func (a *App) layoutChromeButtons(width, height int, snap session.Snapshot) []ch
 				a.applyCursorMode()
 			}
 		}})
+		defs = append(defs, chromeButton{id: "macros", hint: "Macros", icon: iconKeyboard, enabled: true, active: a.macroMenuOpen, onClick: a.openMacroMenu})
 		defs = append(defs, chromeButton{id: "media", hint: "Virtual media", icon: iconMedia, enabled: true, active: a.mediaOpen, onClick: func() {
 			if a.mediaOpen {
 				a.closeMediaOverlay()
@@ -519,10 +523,9 @@ func chromeAnchorOrigin(anchor ChromeAnchor, width, height, clusterW, clusterH f
 
 func (a *App) drawTopBar(screen *ebiten.Image, snap session.Snapshot) {
 	alpha := a.uiAlpha()
-	if alpha <= 0 {
-		return
-	}
-	if a.prefs.HideHeaderBar {
+	if alpha <= 0 || a.prefs.HideHeaderBar {
+		a.chromeButtons = nil
+		a.chromeRuntime.BeginFrame()
 		return
 	}
 	buttons := a.layoutChromeButtons(screen.Bounds().Dx(), screen.Bounds().Dy(), snap)
@@ -1431,6 +1434,9 @@ func (a *App) loadSettingsSection(section settingsSection, seq uint64) error {
 		state := macrosState{Loading: false}
 		if macros, callErr := a.ctrl.GetKeyboardMacros(ctx); callErr == nil {
 			state.Macros = macros
+		} else {
+			state.Error = callErr.Error()
+			err = callErr
 		}
 		if state.Macros == nil {
 			state.Macros = []session.KeyboardMacro{}

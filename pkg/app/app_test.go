@@ -687,8 +687,11 @@ func TestLayoutChromeButtonsVertical(t *testing.T) {
 	app.prefs.ChromeLayout = chromeLayoutVertical
 
 	buttons := app.layoutChromeButtons(1280, 720, session.Snapshot{Phase: session.PhaseConnected})
-	if len(buttons) != 5 {
-		t.Fatalf("button count = %d, want 5", len(buttons))
+	if len(buttons) != 6 {
+		t.Fatalf("button count = %d, want 6", len(buttons))
+	}
+	if buttons[0].id != "paste" || buttons[1].id != "macros" || buttons[1].icon != iconKeyboard {
+		t.Fatalf("expected Macros keyboard icon next to Paste, got %q and %q", buttons[0].id, buttons[1].id)
 	}
 	if buttons[0].rect.x != buttons[1].rect.x {
 		t.Fatalf("expected vertical buttons to share x, got %v and %v", buttons[0].rect.x, buttons[1].rect.x)

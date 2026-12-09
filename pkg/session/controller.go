@@ -19,6 +19,7 @@ import (
 	"github.com/lkarlslund/jetkvm-desktop/pkg/input"
 	"github.com/lkarlslund/jetkvm-desktop/pkg/logging"
 	"github.com/lkarlslund/jetkvm-desktop/pkg/protocol/auth"
+	"github.com/lkarlslund/jetkvm-desktop/pkg/protocol/hidrpc"
 	"github.com/lkarlslund/jetkvm-desktop/pkg/virtualmedia"
 )
 
@@ -1801,6 +1802,41 @@ func (c *Controller) CancelPaste() error {
 		return errors.New("client not connected")
 	}
 	return current.CancelKeyboardMacro()
+}
+
+func (c *Controller) ExecuteMacro(steps []KeyboardMacroStep) error {
+	current := c.clientIfConnected()
+	if current == nil {
+		return errors.New("client not connected")
+	}
+	if c.Snapshot().PasteInProgress {
+		return errors.New("wait for the current paste to finish")
+	}
+	reports, err := keyboardMacroReports(steps)
+	if err != nil {
+		return err
+	}
+	return current.ExecuteKeyboardMacro(false, reports)
+}
+
+func keyboardMacroReports(steps []KeyboardMacroStep) ([]hidrpc.KeyboardMacroStep, error) {
+	if len(steps) == 0 {
+		return nil, errors.New("at least one step is required")
+	}
+	reports := make([]hidrpc.KeyboardMacroStep, 0, len(steps)*2)
+	for i, step := range steps {
+		if step.Delay < 0 || step.Delay > 65535 {
+			return nil, fmt.Errorf("step %d delay must be between 0 and 65535 ms", i+1)
+		}
+		report, err := input.MacroKeyReport(step.Modifiers, step.Keys)
+		if err != nil {
+			return nil, fmt.Errorf("step %d: %w", i+1, err)
+		}
+		// Release every chord so consecutive steps can use the same key.
+		report.Delay = 50
+		reports = append(reports, report, hidrpc.KeyboardMacroStep{Delay: uint16(step.Delay)})
+	}
+	return reports, nil
 }
 
 func (c *Controller) ExecuteRemoteHotkey(action hotkeys.Action) error {

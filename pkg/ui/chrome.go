@@ -17,6 +17,7 @@ const (
 	IconSettings
 	IconFullscreen
 	IconClose
+	IconKeyboard
 )
 
 type IconButton struct {
@@ -93,6 +94,12 @@ func drawIcon(ctx *Context, kind IconKind, r Rect, clr color.Color, active bool)
 			ctx.StrokeLine(Point{left + 2, top}, Point{right - 1, cy}, 1.5, clr)
 			ctx.StrokeLine(Point{left + 2, top}, Point{cx + 1, bottom - 2}, 1.5, clr)
 		}
+	case IconKeyboard:
+		ctx.StrokeRect(Rect{X: left - 2, Y: cy - 6, W: right - left + 4, H: 12}, 1.4, clr)
+		for _, x := range []float64{cx - 5, cx, cx + 5} {
+			ctx.StrokeLine(Point{x - 0.6, cy - 2}, Point{x + 0.6, cy - 2}, 1.4, clr)
+		}
+		ctx.StrokeLine(Point{cx - 5, cy + 2}, Point{cx + 5, cy + 2}, 1.4, clr)
 	case IconPaste:
 		ctx.StrokeRect(Rect{X: left, Y: top + 2, W: right - left, H: bottom - top - 2}, 1.4, clr)
 		ctx.StrokeLine(Point{left + 3, top + 6}, Point{right - 3, top + 6}, 1.4, clr)
