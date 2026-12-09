@@ -172,6 +172,11 @@ type App struct {
 	mediaRuntime           ui.Runtime
 	serialConsoleRuntime   ui.Runtime
 	chromeRuntime          ui.Runtime
+	macroMenuRuntime       ui.Runtime
+	macroMenuOpen          bool
+	macroMenuBounds        rect
+	macroMenuOffset        int
+	macroMenuError         string
 	statsRuntime           ui.Runtime
 }
 
@@ -457,6 +462,10 @@ func (a *App) shouldRunDiscovery() bool {
 func (a *App) Update() error {
 	a.syncDiscoveryLifecycle()
 	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
+		if a.macroMenuOpen {
+			a.closeMacroMenu()
+			return nil
+		}
 		if a.serialConsoleOpen {
 			a.closeSerialConsoleOverlay()
 			a.revealUIFor(1200 * time.Millisecond)
@@ -496,6 +505,7 @@ func (a *App) Update() error {
 	a.syncSettingsInput()
 	nowFocused := ebiten.IsFocused()
 	if a.focused && !nowFocused {
+		a.closeMacroMenu()
 		a.releaseAllKeys(true)
 		if a.relative {
 			a.relative = false
@@ -527,6 +537,14 @@ func (a *App) syncUIPointer() {
 	}
 	if a.launcherOpen {
 		a.launcherRuntime.HandlePointer(point, pressed, justPressed, justReleased)
+		return
+	}
+	if a.macroMenuOpen {
+		if justPressed && !a.macroMenuBounds.contains(x, y) {
+			a.closeMacroMenu()
+		} else {
+			a.macroMenuRuntime.HandlePointer(point, pressed, justPressed, justReleased)
+		}
 		return
 	}
 	if a.mediaOpen {
@@ -566,6 +584,9 @@ func (a *App) syncUIPointer() {
 			a.suppressMouseUntilUp = true
 		}
 		return
+	}
+	if bounds, ok := a.chromeRuntime.Bounds("macros"); justPressed && ok && bounds.Contains(point) {
+		a.suppressMouseUntilUp = true
 	}
 	a.chromeRuntime.HandlePointer(point, pressed, justPressed, justReleased)
 }
@@ -658,6 +679,7 @@ func (a *App) Draw(screen *ebiten.Image) {
 	a.drawSettingsOverlay(screen, snap)
 	a.drawPasteOverlay(screen, snap)
 	a.drawSerialConsoleOverlay(screen, snap)
+	a.drawMacroMenu(screen, snap)
 }
 
 func (a *App) Layout(outsideWidth, outsideHeight int) (int, int) {
@@ -670,7 +692,7 @@ func (a *App) Layout(outsideWidth, outsideHeight int) (int, int) {
 }
 
 func (a *App) syncKeyboard() {
-	if !a.focused || a.settingsOpen || a.pasteOpen || a.mediaOpen || a.serialConsoleOpen || a.ctrl.Snapshot().Phase != session.PhaseConnected {
+	if !a.focused || a.macroMenuOpen || a.settingsOpen || a.pasteOpen || a.mediaOpen || a.serialConsoleOpen || a.ctrl.Snapshot().Phase != session.PhaseConnected {
 		if a.hotkeys != nil {
 			a.hotkeys.Reset()
 		}
@@ -729,7 +751,7 @@ func (a *App) syncMouse() {
 	x, y := ebiten.CursorPosition()
 	windowX, windowY, windowPositionKnown := currentWindowPosition()
 	buttons := currentMouseButtons(ebiten.IsMouseButtonPressed)
-	if a.settingsOpen || a.pasteOpen || a.mediaOpen || a.serialConsoleOpen || snapshot.Phase != session.PhaseConnected {
+	if a.macroMenuOpen || a.settingsOpen || a.pasteOpen || a.mediaOpen || a.serialConsoleOpen || snapshot.Phase != session.PhaseConnected {
 		if buttons != a.lastButtons {
 			log.Trace().
 				Int("x", x).
@@ -1454,7 +1476,7 @@ func (a *App) setMouseRelative(relative bool) {
 
 func (a *App) applyCursorMode() {
 	switch {
-	case a.settingsOpen:
+	case a.settingsOpen || a.macroMenuOpen:
 		ebiten.SetCursorMode(ebiten.CursorModeVisible)
 	case a.pasteOpen:
 		ebiten.SetCursorMode(ebiten.CursorModeVisible)
@@ -3567,6 +3589,9 @@ func (a *App) syncChromeVisibility() {
 		return
 	}
 	snap := a.ctrl.Snapshot()
+	if a.macroMenuOpen && (snap.Phase != session.PhaseConnected || a.prefs.HideHeaderBar) {
+		a.closeMacroMenu()
+	}
 	hotZone := a.chromeRevealZone(a.lastWidth, a.lastHeight, snap)
 	x, y := ebiten.CursorPosition()
 	if x != a.lastUIX || y != a.lastUIY {
@@ -4088,6 +4113,7 @@ func (a *App) connectTo(target string) {
 	if a.ctrl != nil {
 		a.ctrl.Stop()
 	}
+	a.closeMacroMenu()
 	password := a.effectivePassword()
 	a.cfg.BaseURL = baseURL
 	a.cfg.Password = password
@@ -4097,6 +4123,8 @@ func (a *App) connectTo(target string) {
 		a.lastImg = nil
 	}
 	a.lastFrameAt = time.Time{}
+	a.sectionLoadSeq[sectionMacros]++
+	a.sectionData.Macros = macrosState{}
 	a.mu.Unlock()
 	a.lastPhase = session.PhaseIdle
 	a.resetConnectionHardwareState()
